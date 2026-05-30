@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MindLog — AI Mood Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f12;
+    --surface: #14171c;
+    --surface2: #1c2028;
+    --surface3: #242933;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #f0f2f5;
+    --text2: #8b9299;
+    --text3: #555e6a;
+    --accent: #7ee8a2;
+    --accent2: #2aad5a;
+    --accent-dim: rgba(126,232,162,0.12);
+    --blue: #60a5fa;
+    --blue-dim: rgba(96,165,250,0.12);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251,191,36,0.12);
+    --coral: #fb7185;
+    --coral-dim: rgba(251,113,133,0.12);
+    --purple: #a78bfa;
+    --purple-dim: rgba(167,139,250,0.12);
+    --r: 12px;
+    --r-sm: 8px;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ─── BACKGROUND ORBS ─── */
+  .orbs {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .orb {
+    position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.18;
+  }
+  .orb1 { width: 500px; height: 500px; background: #7ee8a2; top: -150px; left: -100px; }
+  .orb2 { width: 400px; height: 400px; background: #60a5fa; bottom: -100px; right: -80px; }
+  .orb3 { width: 300px; height: 300px; background: #a78bfa; top: 40%; left: 60%; }
+
+  /* ─── LAYOUT ─── */
+  .shell {
+    position: relative; z-index: 1;
+    max-width: 1100px; margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 28px 0 36px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+  .logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px; color: var(--text);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 16px var(--accent);
+    animation: breathe 3s ease-in-out infinite;
+  }
+  @keyframes breathe { 0%,100%{opacity:.6;transform:scale(1)} 50%{opacity:1;transform:scale(1.3)} }
+
+  .nav { display: flex; gap: 4px; }
+  .nav-btn {
+    padding: 8px 18px; border-radius: var(--r-sm);
+    background: transparent; border: 1px solid transparent;
+    color: var(--text2); font-family: 'DM Sans', sans-serif;
+    font-size: 14px; cursor: pointer; transition: all 0.2s;
+  }
+  .nav-btn:hover { color: var(--text); border-color: var(--border2); }
+  .nav-btn.active { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+
+  /* ─── VIEWS ─── */
+  .view { display: none; animation: fadeUp 0.4s ease forwards; }
+  .view.active { display: block; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ─── GRID ─── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+  @media(max-width:720px){.grid-2,.grid-3{grid-template-columns:1fr;}}
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 24px;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: var(--border2); }
+  .card-title {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--text3);
+    margin-bottom: 16px;
+  }
+
+  /* ─── MOOD SELECTOR ─── */
+  .mood-strip {
+    display: flex; gap: 10px; margin-bottom: 20px;
+  }
+  .mood-opt {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    gap: 6px; padding: 14px 8px; border-radius: var(--r-sm);
+    background: var(--surface2); border: 1px solid var(--border);
+    cursor: pointer; transition: all 0.2s; font-size: 11px; color: var(--text2);
+  }
+  .mood-opt .em { font-size: 24px; }
+  .mood-opt:hover { border-color: var(--border2); color: var(--text); transform: translateY(-2px); }
+  .mood-opt.sel { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+
+  /* ─── SLIDERS ─── */
+  .slider-group { margin-bottom: 18px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .slider-name { font-size: 13px; color: var(--text2); }
+  .slider-val { font-size: 18px; font-weight: 600; color: var(--text); }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 5px; border-radius: 3px;
+    background: var(--surface3); outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--bg);
+    box-shadow: 0 0 8px rgba(126,232,162,0.5); cursor: pointer;
+    transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  #anxiety-slider::-webkit-slider-thumb { background: var(--coral); box-shadow: 0 0 8px rgba(251,113,133,0.5); }
+  #sleep-slider::-webkit-slider-thumb { background: var(--purple); box-shadow: 0 0 8px rgba(167,139,250,0.5); }
+
+  /* ─── TAGS ─── */
+  .tag-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .tag {
+    padding: 6px 14px; border-radius: 20px;
+    background: var(--surface2); border: 1px solid var(--border);
+    font-size: 12px; color: var(--text2); cursor: pointer; transition: all 0.15s;
+  }
+  .tag:hover { border-color: var(--border2); color: var(--text); }
+  .tag.sel { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+  /* ─── TEXTAREA ─── */
+  textarea {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--r-sm); padding: 12px 14px;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px;
+    resize: vertical; min-height: 90px; outline: none; transition: border-color 0.2s;
+    line-height: 1.6;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--text3); }
+
+  /* ─── BUTTON ─── */
+  .btn-primary {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, #3dba6e, #7ee8a2);
+    border: none; border-radius: var(--r-sm);
+    color: #062010; font-family: 'DM Sans', sans-serif;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    margin-top: 20px;
+  }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* ─── AI PANEL ─── */
+  #ai-panel {
+    margin-top: 20px;
+    background: var(--surface); border: 1px solid rgba(126,232,162,0.2);
+    border-radius: var(--r); padding: 24px;
+    display: none;
+  }
+  .ai-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .ai-badge {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 20px;
+    background: var(--accent-dim); color: var(--accent);
+    border: 1px solid rgba(126,232,162,0.3);
+  }
+  .dots { display: flex; gap: 5px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite; }
+  .dot:nth-child(2){animation-delay:.2s} .dot:nth-child(3){animation-delay:.4s}
+  @keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+  #ai-text {
+    font-size: 15px; line-height: 1.8; color: var(--text2);
+    white-space: pre-wrap;
+  }
+  #ai-text b { color: var(--text); font-weight: 500; }
+
+  /* ─── METRICS ─── */
+  .metric-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 20px;
+    position: relative; overflow: hidden;
+  }
+  .metric-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--c, var(--accent)), transparent);
+  }
+  .metric-num { font-size: 36px; font-weight: 300; font-family: 'DM Serif Display',serif; color: var(--text); }
+  .metric-label { font-size: 12px; color: var(--text3); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .metric-sub { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+  /* ─── CHART ─── */
+  .chart-wrap { position: relative; width: 100%; height: 240px; }
+
+  /* ─── HISTORY ─── */
+  .timeline { display: flex; flex-direction: column; gap: 0; }
+  .entry {
+    padding: 16px 0; border-bottom: 1px solid var(--border);
+    display: grid; grid-template-columns: 48px 1fr auto;
+    gap: 14px; align-items: start;
+    animation: fadeUp 0.3s ease;
+  }
+  .entry:last-child { border-bottom: none; }
+  .entry-emoji { font-size: 26px; text-align: center; margin-top: 2px; }
+  .entry-meta { font-size: 12px; color: var(--text3); margin-bottom: 4px; }
+  .entry-headline { font-size: 14px; color: var(--text); }
+  .entry-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .entry-tag {
+    font-size: 11px; padding: 2px 8px; border-radius: 12px;
+    background: var(--surface3); color: var(--text2);
+  }
+  .entry-note { font-size: 13px; color: var(--text2); margin-top: 5px; font-style: italic; }
+  .entry-score {
+    font-size: 13px; font-weight: 600; padding: 4px 10px;
+    border-radius: var(--r-sm); white-space: nowrap;
+  }
+  .score-5 { background: var(--accent-dim); color: var(--accent); }
+  .score-4 { background: var(--blue-dim); color: var(--blue); }
+  .score-3 { background: var(--amber-dim); color: var(--amber); }
+  .score-2,.score-1 { background: var(--coral-dim); color: var(--coral); }
+
+  /* ─── EMPTY STATE ─── */
+  .empty {
+    text-align: center; padding: 60px 20px;
+    color: var(--text3); font-size: 15px;
+  }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; display: block; }
+
+  /* ─── ABOUT ─── */
+  .about-hero {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 48px 40px; margin-bottom: 24px;
+    text-align: center;
+  }
+  .about-hero h1 {
+    font-family: 'DM Serif Display', serif; font-size: 42px; margin-bottom: 16px;
+    background: linear-gradient(135deg, #7ee8a2, #60a5fa);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .about-hero p { color: var(--text2); max-width: 560px; margin: 0 auto; font-size: 16px; line-height: 1.8; }
+  .feature-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+  @media(max-width:720px){.feature-grid{grid-template-columns:1fr;}}
+  .feature {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 24px;
+  }
+  .feature-icon { font-size: 28px; margin-bottom: 12px; }
+  .feature h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+  .feature p { font-size: 13px; color: var(--text2); line-height: 1.7; }
+  .tech-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .tech-badge {
+    font-size: 12px; padding: 5px 12px; border-radius: 20px;
+    background: var(--surface3); border: 1px solid var(--border);
+    color: var(--text2);
+  }
+
+  /* ─── API KEY PROMPT ─── */
+  .api-setup {
+    background: var(--surface); border: 1px solid rgba(251,191,36,0.2);
+    border-radius: var(--r); padding: 20px; margin-bottom: 24px;
+  }
+  .api-setup p { font-size: 13px; color: var(--text2); margin-bottom: 12px; }
+  .api-row { display: flex; gap: 10px; }
+  .api-input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--r-sm); padding: 10px 14px;
+    color: var(--text); font-family: 'DM Sans',sans-serif; font-size: 13px; outline: none;
+  }
+  .api-input:focus { border-color: var(--amber); }
+  .api-btn {
+    padding: 10px 18px; background: var(--amber-dim); border: 1px solid var(--amber);
+    border-radius: var(--r-sm); color: var(--amber); font-size: 13px;
+    cursor: pointer; font-family: 'DM Sans',sans-serif; font-weight: 600; white-space: nowrap;
+  }
+  .api-btn:hover { background: rgba(251,191,36,0.2); }
+  .api-status { font-size: 12px; color: var(--text3); margin-top: 8px; }
+  .api-status.ok { color: var(--accent); }
+  .api-status.err { color: var(--coral); }
+
+  /* ─── UTILS ─── */
+  .flex { display: flex; align-items: center; }
+  .gap-8 { gap: 8px; }
+  .mt-8 { margin-top: 8px; }
+  .mt-16 { margin-top: 16px; }
+  .mt-24 { margin-top: 24px; }
+  .mb-16 { margin-bottom: 16px; }
+</style>
+</head>
+<body>
+
+<div class="orbs">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+
+<div class="shell">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      MindLog
+    </div>
+    <nav class="nav">
+      <button class="nav-btn active" onclick="showView('log')">Log Mood</button>
+      <button class="nav-btn" onclick="showView('dashboard')">Dashboard</button>
+      <button class="nav-btn" onclick="showView('history')">History</button>
+      <button class="nav-btn" onclick="showView('about')">About</button>
+    </nav>
+  </header>
+
+  <!-- ══════════════ LOG VIEW ══════════════ -->
+  <div id="view-log" class="view active">
+
+    <!-- API Key setup -->
+    <div class="api-setup" id="api-setup">
+      <p>🔑 Enter your <strong>Anthropic API key</strong> to enable AI reflections. Get one free at <a href="https://console.anthropic.com" target="_blank" style="color:var(--amber)">console.anthropic.com</a></p>
+      <div class="api-row">
+        <input type="password" class="api-input" id="api-key-input" placeholder="sk-ant-…">
+        <button class="api-btn" onclick="saveKey()">Save key</button>
+      </div>
+      <p class="api-status" id="api-status">Stored only in your browser (localStorage).</p>
+    </div>
+
+    <div class="grid-2">
+      <!-- LEFT: mood form -->
+      <div>
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-title">Today's mood</div>
+          <div class="mood-strip" id="mood-strip">
+            <div class="mood-opt" onclick="selMood(this,1)" data-v="1"><span class="em">😔</span>Terrible</div>
+            <div class="mood-opt" onclick="selMood(this,2)" data-v="2"><span class="em">😟</span>Low</div>
+            <div class="mood-opt" onclick="selMood(this,3)" data-v="3"><span class="em">😐</span>Okay</div>
+            <div class="mood-opt" onclick="selMood(this,4)" data-v="4"><span class="em">🙂</span>Good</div>
+            <div class="mood-opt" onclick="selMood(this,5)" data-v="5"><span class="em">😄</span>Great</div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-name">⚡ Energy level</span>
+              <span class="slider-val" id="energy-val">5</span>
+            </div>
+            <input type="range" min="1" max="10" value="5" step="1" id="energy-slider"
+              oninput="document.getElementById('energy-val').textContent=this.value">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-name">🌀 Anxiety level</span>
+              <span class="slider-val" id="anxiety-val">3</span>
+            </div>
+            <input type="range" min="1" max="10" value="3" step="1" id="anxiety-slider"
+              oninput="document.getElementById('anxiety-val').textContent=this.value">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-name">🌙 Sleep hours</span>
+              <span class="slider-val" id="sleep-val">7</span>
+            </div>
+            <input type="range" min="0" max="12" value="7" step="0.5" id="sleep-slider"
+              oninput="document.getElementById('sleep-val').textContent=this.value">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Contributing factors</div>
+          <div class="tag-wrap" id="tag-wrap">
+            <div class="tag" onclick="toggleTag(this)">Work</div>
+            <div class="tag" onclick="toggleTag(this)">Sleep</div>
+            <div class="tag" onclick="toggleTag(this)">Exercise</div>
+            <div class="tag" onclick="toggleTag(this)">Social</div>
+            <div class="tag" onclick="toggleTag(this)">Family</div>
+            <div class="tag" onclick="toggleTag(this)">Diet</div>
+            <div class="tag" onclick="toggleTag(this)">Finance</div>
+            <div class="tag" onclick="toggleTag(this)">Health</div>
+            <div class="tag" onclick="toggleTag(this)">Outdoors</div>
+            <div class="tag" onclick="toggleTag(this)">Study</div>
+            <div class="tag" onclick="toggleTag(this)">Relationship</div>
+            <div class="tag" onclick="toggleTag(this)">Creativity</div>
+          </div>
+
+          <div class="card-title mt-8">Journal note</div>
+          <textarea id="note" placeholder="What's on your mind? How was your day?"></textarea>
+
+          <button class="btn-primary" id="submit-btn" onclick="submitEntry()">
+            ✦ Get AI Reflection
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT: AI panel -->
+      <div>
+        <div id="ai-panel">
+          <div class="ai-header">
+            <div class="ai-badge">AI Reflection</div>
+            <div class="dots" id="ai-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+          </div>
+          <div id="ai-text"></div>
+        </div>
+
+        <div class="card" id="tips-card" style="margin-top:20px;display:none">
+          <div class="card-title">💡 Quick wellness tips</div>
+          <div id="tips-content" style="font-size:14px;color:var(--text2);line-height:1.8;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ DASHBOARD VIEW ══════════════ -->
+  <div id="view-dashboard" class="view">
+    <div class="grid-3 mb-16">
+      <div class="metric-card" style="--c:var(--accent)">
+        <div class="metric-num" id="d-entries">0</div>
+        <div class="metric-label">Total check-ins</div>
+        <div class="metric-sub" id="d-since"></div>
+      </div>
+      <div class="metric-card" style="--c:var(--blue)">
+        <div class="metric-num" id="d-avg">—</div>
+        <div class="metric-label">Average mood</div>
+        <div class="metric-sub" id="d-trend"></div>
+      </div>
+      <div class="metric-card" style="--c:var(--purple)">
+        <div class="metric-num" id="d-streak">0</div>
+        <div class="metric-label">Day streak</div>
+        <div class="metric-sub" id="d-best"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Mood over time</div>
+        <div class="chart-wrap">
+          <canvas id="chart-mood" role="img" aria-label="Mood trend line chart">Mood history chart</canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Energy vs Anxiety</div>
+        <div class="chart-wrap">
+          <canvas id="chart-ea" role="img" aria-label="Energy and anxiety comparison">Energy vs Anxiety chart</canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-24">
+      <div class="card-title">Most common factors</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="chart-tags" role="img" aria-label="Bar chart of most tagged factors">Factors chart</canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ HISTORY VIEW ══════════════ -->
+  <div id="view-history" class="view">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+      <div>
+        <div style="font-family:'DM Serif Display',serif;font-size:24px;margin-bottom:4px">Check-in history</div>
+        <div style="font-size:13px;color:var(--text3)" id="hist-count"></div>
+      </div>
+      <button onclick="clearAll()" style="padding:8px 16px;background:var(--coral-dim);border:1px solid var(--coral);border-radius:var(--r-sm);color:var(--coral);font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;">
+        Clear all
+      </button>
+    </div>
+    <div id="history-list" class="timeline"></div>
+    <div id="history-empty" class="empty" style="display:none">
+      <span class="empty-icon">📭</span>
+      No entries yet. Log your first mood!
+    </div>
+  </div>
+
+  <!-- ══════════════ ABOUT VIEW ══════════════ -->
+  <div id="view-about" class="view">
+    <div class="about-hero">
+      <h1>MindLog</h1>
+      <p>An AI-powered mental health mood tracker built as a Computer Science project. Log your daily emotional state, track patterns over time, and get personalized AI reflections to support your mental wellbeing.</p>
+      <div class="tech-list" style="justify-content:center;margin-top:24px">
+        <span class="tech-badge">HTML5</span>
+        <span class="tech-badge">CSS3</span>
+        <span class="tech-badge">Vanilla JavaScript</span>
+        <span class="tech-badge">Chart.js</span>
+        <span class="tech-badge">Anthropic Claude API</span>
+        <span class="tech-badge">LocalStorage</span>
+        <span class="tech-badge">Google Fonts</span>
+      </div>
+    </div>
+
+    <div class="feature-grid">
+      <div class="feature">
+        <div class="feature-icon">🎭</div>
+        <h3>Mood Logging</h3>
+        <p>Log your mood on a 5-point scale with energy, anxiety, sleep hours, contributing factors, and a journal note.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🤖</div>
+        <h3>AI Reflection</h3>
+        <p>Claude AI analyzes each check-in and generates a warm, personalized reflection with suggestions for your day.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📊</div>
+        <h3>Analytics Dashboard</h3>
+        <p>Visual charts track mood trends, energy vs anxiety correlation, streaks, and most common contributing factors.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📅</div>
+        <h3>History Timeline</h3>
+        <p>Browse all past entries in a clean timeline showing mood, factors, and journal notes for each day.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🔒</div>
+        <h3>Privacy First</h3>
+        <p>All data is stored locally in your browser. Nothing is sent to any server except during AI API calls.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📱</div>
+        <h3>Responsive Design</h3>
+        <p>Works on desktop and mobile. Built with pure HTML, CSS, and JavaScript — no frameworks needed.</p>
+      </div>
+    </div>
+
+    <div class="card mt-24">
+      <div class="card-title">Project Architecture</div>
+      <div style="font-size:14px;color:var(--text2);line-height:1.9">
+        <p style="margin-bottom:12px">This single-file web application demonstrates several core CS concepts:</p>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+          <li>🔹 <strong style="color:var(--text)">Data persistence</strong> — Mood entries are stored as JSON in the browser's localStorage API</li>
+          <li>🔹 <strong style="color:var(--text)">REST API integration</strong> — Fetch API calls to Anthropic's Claude API with async/await</li>
+          <li>🔹 <strong style="color:var(--text)">Data visualization</strong> — Chart.js renders line, bar, and multi-dataset charts from stored data</li>
+          <li>🔹 <strong style="color:var(--text)">DOM manipulation</strong> — Dynamic UI updates without any framework</li>
+          <li>🔹 <strong style="color:var(--text)">State management</strong> — In-memory state synced with persistent storage</li>
+          <li>🔹 <strong style="color:var(--text)">Prompt engineering</strong> — Structured prompts that include user context for personalized AI output</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /shell -->
+
+<script>
+// ════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════
+let entries = [];
+let selectedMood = null;
+let apiKey = '';
+let moodChart, eaChart, tagsChart;
+
+const MOOD_LABELS = ['','Terrible','Low','Okay','Good','Great'];
+const MOOD_EMOJI  = ['','😔','😟','😐','🙂','😄'];
+
+// ════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════
+(function init() {
+  try { entries = JSON.parse(localStorage.getItem('ml_entries') || '[]'); } catch(e) {}
+  apiKey = localStorage.getItem('ml_key') || '';
+  if (apiKey) {
+    document.getElementById('api-setup').style.display = 'none';
+    document.getElementById('api-key-input').value = apiKey;
+  }
+})();
+
+// ════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'dashboard') buildDashboard();
+  if (name === 'history') buildHistory();
+}
+
+// ════════════════════════════════════════
+//  LOG MOOD
+// ════════════════════════════════════════
+function selMood(el, val) {
+  document.querySelectorAll('.mood-opt').forEach(o => o.classList.remove('sel'));
+  el.classList.add('sel');
+  selectedMood = val;
+}
+
+function toggleTag(el) { el.classList.toggle('sel'); }
+
+function saveKey() {
+  const k = document.getElementById('api-key-input').value.trim();
+  if (!k.startsWith('sk-ant-')) {
+    setApiStatus('Looks invalid — should start with sk-ant-', 'err'); return;
+  }
+  apiKey = k;
+  localStorage.setItem('ml_key', k);
+  setApiStatus('✓ Key saved', 'ok');
+  setTimeout(() => document.getElementById('api-setup').style.display = 'none', 1200);
+}
+
+function setApiStatus(msg, cls) {
+  const el = document.getElementById('api-status');
+  el.textContent = msg; el.className = 'api-status ' + (cls || '');
+}
+
+async function submitEntry() {
+  if (!selectedMood) { alert('Please select a mood first!'); return; }
+
+  const energy  = parseInt(document.getElementById('energy-slider').value);
+  const anxiety = parseInt(document.getElementById('anxiety-slider').value);
+  const sleep   = parseFloat(document.getElementById('sleep-slider').value);
+  const tags    = [...document.querySelectorAll('.tag.sel')].map(t => t.textContent);
+  const note    = document.getElementById('note').value.trim();
+
+  const entry = {
+    id: Date.now(),
+    date: new Date().toISOString(),
+    mood: selectedMood,
+    energy, anxiety, sleep, tags, note
+  };
+
+  entries.unshift(entry);
+  try { localStorage.setItem('ml_entries', JSON.stringify(entries)); } catch(e) {}
+
+  // show AI panel
+  const panel = document.getElementById('ai-panel');
+  panel.style.display = 'block';
+  document.getElementById('ai-dots').style.display = 'flex';
+  document.getElementById('ai-text').textContent = '';
+  document.getElementById('tips-card').style.display = 'none';
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Analyzing…';
+
+  await callAI(entry);
+
+  btn.disabled = false;
+  btn.textContent = '✦ Get AI Reflection';
+}
+
+async function callAI(entry) {
+  const recent = entries.slice(0, 6).map(e =>
+    `${MOOD_LABELS[e.mood]} (energy ${e.energy}, anxiety ${e.anxiety})`
+  ).join(' → ');
+
+  const prompt = `You are a warm, thoughtful mental health support companion. Analyze this mood check-in and give a personalized reflection.
+
+Check-in data:
+- Mood: ${MOOD_LABELS[entry.mood]} (${entry.mood}/5)
+- Energy: ${entry.energy}/10
+- Anxiety: ${entry.anxiety}/10  
+- Sleep last night: ${entry.sleep} hours
+- Contributing factors: ${entry.tags.length ? entry.tags.join(', ') : 'none selected'}
+- Journal note: "${entry.note || 'nothing written'}"
+- Recent mood trend: ${recent || 'this is their first entry'}
+
+Write a warm, empathetic reflection in 3-4 sentences. Acknowledge their current state, briefly note any patterns or interesting observations, and suggest ONE specific, gentle action they can take today. Keep it personal, not clinical. Do not use bullet points — just flowing, caring prose.`;
+
+  if (!apiKey) {
+    document.getElementById('ai-dots').style.display = 'none';
+    document.getElementById('ai-text').textContent =
+      '⚠️ No API key set. Please enter your Anthropic API key above to get AI reflections. Your mood was saved!';
+    showTips(entry);
+    return;
+  }
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 400,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    document.getElementById('ai-dots').style.display = 'none';
+    if (data.content) {
+      const text = data.content.map(b => b.text || '').join('');
+      typeText('ai-text', text);
+    } else {
+      document.getElementById('ai-text').textContent = 'Received an unexpected response. Your entry is saved!';
+    }
+  } catch (err) {
+    document.getElementById('ai-dots').style.display = 'none';
+    document.getElementById('ai-text').textContent =
+      'Could not reach the AI. Check your API key and internet connection. Your mood entry was saved.';
+  }
+  showTips(entry);
+}
+
+function typeText(id, text) {
+  const el = document.getElementById(id);
+  el.textContent = '';
+  let i = 0;
+  const iv = setInterval(() => {
+    el.textContent += text[i++];
+    if (i >= text.length) clearInterval(iv);
+  }, 14);
+}
+
+function showTips(entry) {
+  const tips = [];
+  if (entry.sleep < 6) tips.push('💤 You got less than 6 hours of sleep. Even a 20-min nap can help restore focus.');
+  if (entry.anxiety >= 7) tips.push('🧘 High anxiety today — try 4-7-8 breathing: inhale 4s, hold 7s, exhale 8s.');
+  if (entry.energy <= 3) tips.push('⚡ Low energy? A 10-minute walk (even indoors) can boost mood chemicals.');
+  if (entry.mood <= 2) tips.push('💙 Difficult day. Be gentle with yourself — consider reaching out to a friend or counselor.');
+  if (entry.tags.includes('Exercise') && entry.mood >= 4) tips.push('🏃 Exercise is clearly helping your mood. Keep it up!');
+
+  if (tips.length) {
+    document.getElementById('tips-content').innerHTML = tips.join('<br><br>');
+    document.getElementById('tips-card').style.display = 'block';
+  }
+}
+
+// ════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════
+function buildDashboard() {
+  if (!entries.length) return;
+
+  // Metrics
+  document.getElementById('d-entries').textContent = entries.length;
+  const avg = entries.reduce((s,e) => s+e.mood, 0) / entries.length;
+  document.getElementById('d-avg').textContent = avg.toFixed(1);
+
+  const oldest = new Date(entries[entries.length-1].date);
+  const days = Math.ceil((Date.now() - oldest) / 86400000);
+  document.getElementById('d-since').textContent = days + ' days tracked';
+
+  const last5avg = entries.slice(0,5).reduce((s,e)=>s+e.mood,0)/Math.min(5,entries.length);
+  const prev5avg = entries.slice(5,10).reduce((s,e)=>s+e.mood,0)/Math.max(1,Math.min(5,entries.length-5));
+  const delta = last5avg - prev5avg;
+  document.getElementById('d-trend').textContent =
+    entries.length > 5 ? (delta >= 0 ? '↑ Trending up' : '↓ Trending down') : 'Not enough data yet';
+
+  const streak = calcStreak();
+  document.getElementById('d-streak').textContent = streak;
+  document.getElementById('d-best').textContent = 'days in a row';
+
+  buildCharts();
+}
+
+function calcStreak() {
+  if (!entries.length) return 0;
+  const days = new Set(entries.map(e => new Date(e.date).toDateString()));
+  let streak = 0, d = new Date();
+  while (days.has(d.toDateString())) { streak++; d.setDate(d.getDate()-1); }
+  return streak;
+}
+
+function buildCharts() {
+  const recent = entries.slice(0,14).reverse();
+  const labels = recent.map(e => {
+    const d = new Date(e.date);
+    return d.toLocaleDateString('en-IN', { month:'short', day:'numeric' });
+  });
+
+  // Mood trend
+  if (moodChart) moodChart.destroy();
+  moodChart = new Chart(document.getElementById('chart-mood'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Mood', data: recent.map(e => e.mood),
+        borderColor: '#7ee8a2', backgroundColor: 'rgba(126,232,162,0.08)',
+        borderWidth: 2, tension: 0.4, fill: true,
+        pointBackgroundColor: '#7ee8a2', pointRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min:1, max:5, ticks: { color:'#555e6a', stepSize:1 }, grid: { color:'rgba(255,255,255,0.04)' } },
+        x: { ticks: { color:'#555e6a', maxRotation: 45 }, grid: { display: false } }
+      }
+    }
+  });
+
+  // Energy vs Anxiety
+  if (eaChart) eaChart.destroy();
+  eaChart = new Chart(document.getElementById('chart-ea'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Energy', data: recent.map(e => e.energy),
+          borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.06)',
+          borderWidth: 2, tension: 0.4, fill: false, pointRadius: 3
+        },
+        {
+          label: 'Anxiety', data: recent.map(e => e.anxiety),
+          borderColor: '#fb7185', backgroundColor: 'rgba(251,113,133,0.06)',
+          borderWidth: 2, tension: 0.4, fill: false, borderDash: [5,3], pointRadius: 3
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color:'#8b9299', boxWidth: 12, boxHeight: 12 } } },
+      scales: {
+        y: { min:1, max:10, ticks: { color:'#555e6a' }, grid: { color:'rgba(255,255,255,0.04)' } },
+        x: { ticks: { color:'#555e6a', maxRotation:45 }, grid: { display: false } }
+      }
+    }
+  });
+
+  // Tags bar chart
+  const tagCount = {};
+  entries.forEach(e => e.tags.forEach(t => { tagCount[t] = (tagCount[t]||0)+1; }));
+  const sorted = Object.entries(tagCount).sort((a,b) => b[1]-a[1]).slice(0,8);
+  if (tagsChart) tagsChart.destroy();
+  tagsChart = new Chart(document.getElementById('chart-tags'), {
+    type: 'bar',
+    data: {
+      labels: sorted.map(x=>x[0]),
+      datasets: [{
+        label: 'Times tagged', data: sorted.map(x=>x[1]),
+        backgroundColor: ['#7ee8a2','#60a5fa','#a78bfa','#fbbf24','#fb7185','#5eead4','#f9a8d4','#86efac'],
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { ticks: { color:'#555e6a', stepSize:1 }, grid: { color:'rgba(255,255,255,0.04)' } },
+        x: { ticks: { color:'#555e6a' }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// ════════════════════════════════════════
+//  HISTORY
+// ════════════════════════════════════════
+function buildHistory() {
+  const list = document.getElementById('history-list');
+  const empty = document.getElementById('history-empty');
+  document.getElementById('hist-count').textContent = entries.length + ' entries';
+
+  if (!entries.length) {
+    list.innerHTML = ''; empty.style.display = 'block'; return;
+  }
+  empty.style.display = 'none';
+
+  list.innerHTML = entries.map(e => {
+    const d = new Date(e.date);
+    const ds = d.toLocaleDateString('en-IN', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+    const ts = d.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+    const tagsHtml = e.tags.map(t => `<span class="entry-tag">${t}</span>`).join('');
+    return `<div class="entry">
+      <div class="entry-emoji">${MOOD_EMOJI[e.mood]}</div>
+      <div>
+        <div class="entry-meta">${ds} · ${ts}</div>
+        <div class="entry-headline">${MOOD_LABELS[e.mood]} · Energy ${e.energy}/10 · Anxiety ${e.anxiety}/10 · Sleep ${e.sleep}h</div>
+        ${tagsHtml ? `<div class="entry-tags">${tagsHtml}</div>` : ''}
+        ${e.note ? `<div class="entry-note">"${e.note}"</div>` : ''}
+      </div>
+      <div class="entry-score score-${e.mood}">${e.mood}/5</div>
+    </div>`;
+  }).join('');
+}
+
+function clearAll() {
+  if (!confirm('Delete all mood entries? This cannot be undone.')) return;
+  entries = [];
+  localStorage.removeItem('ml_entries');
+  buildHistory();
+}
+</script>
+</body>
+</html>
